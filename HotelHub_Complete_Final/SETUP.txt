@@ -1,0 +1,9 @@
+1. Extract ZIP.
+2. Firebase Console -> Authentication -> Google -> Enable.
+3. Firebase Console -> Realtime Database -> Create database.
+4. Publish firebase-rules.json.
+5. Set /admins/YOUR_UID to true in Realtime Database for your admin account.
+6. Deploy the folder to GitHub Pages.
+7. Open login.html -> Google Login -> owner dashboard -> save hotel settings -> add tables.
+8. Open index.html on customer device and test booking.
+9. Waiter/Kitchen pages use the hotel ID shown by the owner account pattern: hotel_<owner UID prefix>.
