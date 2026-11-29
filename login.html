@@ -1,0 +1,4 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HotelHub — Owner Login</title><link rel="stylesheet" href="styles.css"></head>
+<body><main class="login-page"><section class="login-card"><a class="brand" href="index.html"><span>Hotel</span>Hub</a><h1>Hotel Owner</h1><p>Manage your hotel, menu, tables, bookings and orders from one dashboard.</p><button id="login">Continue with Google</button><div id="msg" class="message"></div></section></main>
+<script type="module">import{login,watchAuth}from"./firebase.js";const m=document.querySelector("#msg");document.querySelector("#login").onclick=()=>login().then(()=>location.href="owner.html").catch(e=>m.textContent=e.message);watchAuth(u=>{if(u)m.textContent="Signed in as "+u.email});</script></body></html>

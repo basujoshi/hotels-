@@ -1,0 +1,21 @@
+HOTELHUB SETUP
+
+1. Extract the ZIP.
+2. Upload every file to the same GitHub Pages folder/repository.
+3. Firebase Console -> Authentication -> Sign-in method -> Google -> Enable.
+4. Firebase Console -> Realtime Database -> Create database.
+5. Database -> Rules -> paste firebase-rules.json -> Publish.
+6. Sign in through login.html.
+7. Owner dashboard automatically creates a hotel record for the Google account.
+8. Go to Hotel Profile and save hotel details.
+9. Go to Menu & Items -> add food items.
+10. Go to Tables -> add tables and capacities.
+11. Customer opens index.html -> selects hotel -> opens hotel -> books table or adds food.
+12. Owner sees bookings/orders live.
+
+For admin:
+- Get your Firebase Auth UID.
+- In Realtime Database create /admins/YOUR_UID with boolean true.
+- Open admin.html.
+
+Do not open HTML by double-clicking. Use GitHub Pages/HTTPS.
