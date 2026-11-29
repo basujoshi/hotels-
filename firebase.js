@@ -1,7 +1,7 @@
 import{initializeApp}from"https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import{getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import{getDatabase,ref,get,set,update,remove,onValue,push,runTransaction}from"https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
-const firebaseConfig={apiKey:"AIzaSyDiBW9Je14ihjHnOPBfHhMVvBiXfJGTj8DA",authDomain:"hotel-a9b15.firebaseapp.com",projectId:"hotel-a9b15",storageBucket:"hotel-a9b15.firebasestorage.app",messagingSenderId:"515318105630",appId:"1:515318105630:web:88e1497bfe51e02aae500f",measurementId:"G-G0YWJ3NXWY"};
+const firebaseConfig={apiKey:"AIzaSyDiBW9Je14ihjHnOPbFhMVvBiXfJGTj8DA",authDomain:"hotel-a9b15.firebaseapp.com",projectId:"hotel-a9b15",storageBucket:"hotel-a9b15.firebasestorage.app",messagingSenderId:"515318105630",appId:"1:515318105630:web:88e1497bfe51e02aae500f",measurementId:"G-G0YWJ3NXWY"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app),provider=new GoogleAuthProvider();
 export{auth,db,ref,get,set,update,remove,onValue,push,runTransaction};
 export const login=()=>signInWithPopup(auth,provider);
