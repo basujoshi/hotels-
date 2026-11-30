@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HotelHub — Cart</title><link rel="stylesheet" href="styles.css"></head>
+<body><header class="nav"><a class="brand" href="index.html"><span>Hotel</span>Hub</a><nav><a href="index.html">Discover</a><a href="booking.html">Bookings</a><a href="cart.html">Cart <b id="cartCount">0</b></a></nav></header>
+<main class="container"><div class="page-title"><span class="eyebrow dark">YOUR ORDER</span><h1>Cart & checkout</h1></div>
+<div class="two-col"><section class="panel"><div id="cartItems"></div></section><aside class="panel"><h2>Checkout</h2><label>Customer name<input id="name"></label><label>Mobile<input id="phone"></label><label>Order type<select id="type"><option value="dine_in">Dine-in</option><option value="takeaway">Takeaway</option><option value="delivery">Home delivery</option></select></label><label>Table number (dine-in)<input id="table"></label><label>Delivery address<textarea id="address" rows="3"></textarea></label><label>Payment<select id="payment"><option>COD</option><option>Online</option></select></label><button id="place">Place order</button><div id="checkoutMsg" class="message"></div></aside></div>
+<section class="panel"><h2>Recent orders</h2><div id="orders"></div></section></main>
+<script type="module" src="cart.js"></script></body></html>

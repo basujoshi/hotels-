@@ -1,0 +1,14 @@
+HOTELHUB SUPER LEVEL — SETUP
+
+1. Upload all files to GitHub Pages.
+2. Firebase Realtime Database: import/apply firebase-rules.json from Firebase Console > Realtime Database > Rules.
+3. Firebase Authentication: enable Google provider.
+4. Google Cloud/Firebase Authorized domains: add your GitHub Pages domain and custom domain if used.
+5. Owner opens login.html, signs in with Google, then Owner Dashboard > Hotel Profile.
+6. Add hotel name, address, latitude, longitude, phone, opening/closing time, image URL and description.
+7. Add tables and menu items.
+8. Customer opens index.html. Hotel cards show name, rating, address, status, and View Details.
+9. Hotel Details shows gallery, location, Google Maps directions, menu, live table availability, booking and reviews.
+10. Cart supports one hotel per checkout. Orders are stored under orders/{hotelId}.
+
+IMPORTANT: This package is a complete front-end Firebase website foundation. Online gateway payments, atomic server-side booking locks, trusted server-side totals, staff authentication and production fraud controls require a backend/Cloud Functions/payment gateway before accepting real money.
