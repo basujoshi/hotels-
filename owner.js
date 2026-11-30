@@ -1,1026 +1,819 @@
-import {
-  db,
-  ref,
-  get,
-  set,
-  update,
-  remove,
-  onValue,
-  login,
-  logout,
-  watchAuth,
-  esc,
-  money,
-  today
-} from "./firebase.js";
+import{auth,db,ref,get,set,update,remove,onValue,login,logout,watchAuth,esc,money,today}from"./firebase.js";
 
-const $ = (s) => document.querySelector(s);
+const $=s=>document.querySelector(s);
 
-let uid = "";
-let hotelId = "";
-let unsubs = [];
+let uid="";
+let hotelId="";
+let unsubs=[];
 
+$("#login").onclick=()=>login().catch(e=>alert(e.message));
+$("#logout").onclick=()=>logout();
 
-// ===============================
-// LOGIN
-// ===============================
-
-$("#login").onclick = () => {
-
-  login().catch((error) => {
-    alert(error.message);
-  });
-
-};
-
-
-$("#logout").onclick = () => logout();
-
-
-// ===============================
-// TABS
-// ===============================
-
-document.querySelectorAll(".tab").forEach((button) => {
-
-  button.onclick = () => {
-
-    document
-      .querySelectorAll(".tab")
-      .forEach((x) =>
-        x.classList.remove("active")
-      );
-
-    document
-      .querySelectorAll(".tab-panel")
-      .forEach((x) =>
-        x.classList.remove("active")
-      );
-
-    button.classList.add("active");
-
-    const panel = document.querySelector(
-      "#tab-" + button.dataset.tab
-    );
-
-    if (panel) {
-      panel.classList.add("active");
-    }
-
+document.querySelectorAll(".tab").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    $("#tab-"+b.dataset.tab).classList.add("active");
   };
-
 });
 
-
-// ===============================
-// AUTH
-// ===============================
-
-watchAuth(async (user) => {
-
-  if (!user) {
-
-    $("#loginNotice").hidden = false;
-    $("#dashboard").hidden = true;
-
+watchAuth(async u=>{
+  if(!u){
+    $("#loginNotice").hidden=false;
+    $("#dashboard").hidden=true;
     return;
   }
 
+  try{
+    uid=u.uid;
+    $("#ownerEmail").textContent=u.email||"";
 
-  uid = user.uid;
+    $("#loginNotice").hidden=true;
+    $("#dashboard").hidden=false;
 
-  $("#ownerEmail").textContent =
-    user.email || "Owner";
+    const us=await get(ref(db,"users/"+uid));
 
+    hotelId=
+      us.exists()&&us.val().hotelId
+      ?us.val().hotelId
+      :"hotel_"+uid.slice(0,12);
 
-  $("#loginNotice").hidden = true;
-  $("#dashboard").hidden = false;
+    await update(ref(db,"users/"+uid),{
+      hotelId,
+      role:"owner",
+      email:u.email
+    });
 
+    $("#hotelIdLabel").textContent=hotelId;
 
-  try {
+    const h=await get(ref(db,"hotels/"+hotelId));
 
-    const userSnap =
-      await get(
-        ref(db, "users/" + uid)
-      );
-
-
-    hotelId =
-      userSnap.exists() &&
-      userSnap.val().hotelId
-
-        ? userSnap.val().hotelId
-
-        : "hotel_" +
-          uid.slice(0, 12);
-
-
-    await update(
-      ref(db, "users/" + uid),
-      {
-        hotelId,
-        role: "owner",
-        email: user.email || ""
-      }
-    );
-
-
-    $("#hotelIdLabel").textContent =
-      hotelId;
-
-
-    const hotelSnap =
-      await get(
-        ref(db, "hotels/" + hotelId)
-      );
-
-
-    if (!hotelSnap.exists()) {
-
-      await set(
-        ref(db, "hotels/" + hotelId),
-        {
-          ownerId: uid,
-          ownerUid: uid,
-
-          name: "My Hotel",
-
-          category:
-            "Restaurant",
-
-          active: true,
-
-          rating: 0,
-
-          openTime: "11:00",
-
-          closeTime: "22:00",
-
-          slotMinutes: 30,
-
-          reservationMinutes: 60,
-
-          advanceDays: 30,
-
-          autoConfirm: false,
-
-          createdAt:
-            Date.now()
-        }
-      );
-
+    if(!h.exists()){
+      await set(ref(db,"hotels/"+hotelId),{
+        ownerId:uid,
+        name:"My Hotel",
+        category:"Restaurant",
+        active:true,
+        rating:0,
+        openTime:"11:00",
+        closeTime:"22:00",
+        slotMinutes:30,
+        reservationMinutes:60,
+        advanceDays:30,
+        autoConfirm:false
+      });
     }
 
+    await loadProfile();
+    listen();
+
+  }catch(e){
+    console.error(e);
+    alert("Owner dashboard could not load: "+e.message);
+  }
+});
+
+
+async function loadProfile(){
+
+  const s=await get(ref(db,`hotels/${hotelId}`));
+
+  if(!s.exists())return;
+
+  const h=s.val();
+
+  if($("#dashTitle"))
+    $("#dashTitle").textContent=h.name||"Dashboard";
+
+  if($("#pName"))
+    $("#pName").value=h.name||"";
+
+  if($("#pCategory"))
+    $("#pCategory").value=h.category||"";
+
+  if($("#pPhone"))
+    $("#pPhone").value=h.phone||"";
+
+  if($("#pAddress"))
+    $("#pAddress").value=h.address||"";
+
+  if($("#pLat"))
+    $("#pLat").value=h.lat??"";
+
+  if($("#pLng"))
+    $("#pLng").value=h.lng??"";
+
+  if($("#pOpen"))
+    $("#pOpen").value=h.openTime||"11:00";
+
+  if($("#pClose"))
+    $("#pClose").value=h.closeTime||"22:00";
+
+  if($("#pImage"))
+    $("#pImage").value=h.image||"";
+
+  if($("#pRating"))
+    $("#pRating").value=h.rating??0;
+
+  if($("#pDesc"))
+    $("#pDesc").value=h.description||"";
+
+  if($("#setSlot"))
+    $("#setSlot").value=h.slotMinutes||30;
+
+  if($("#setDuration"))
+    $("#setDuration").value=h.reservationMinutes||60;
+
+  if($("#setDays"))
+    $("#setDays").value=h.advanceDays??30;
+
+  if($("#setAuto"))
+    $("#setAuto").value=String(h.autoConfirm===true);
+}
+
+
+$("#saveProfile").onclick=async()=>{
+
+  try{
+
+    await update(
+      ref(db,`hotels/${hotelId}`),
+      {
+        name:$("#pName").value.trim(),
+        category:$("#pCategory").value.trim(),
+        phone:$("#pPhone").value.trim(),
+        address:$("#pAddress").value.trim(),
+
+        lat:$("#pLat").value
+          ?+$("#pLat").value
+          :null,
+
+        lng:$("#pLng").value
+          ?+$("#pLng").value
+          :null,
+
+        openTime:$("#pOpen").value,
+        closeTime:$("#pClose").value,
+
+        image:$("#pImage").value.trim(),
+
+        rating:Math.max(
+          0,
+          Math.min(
+            5,
+            +$("#pRating").value||0
+          )
+        ),
+
+        description:$("#pDesc").value.trim()
+      }
+    );
 
     await loadProfile();
 
-    listen();
+    alert("Hotel profile saved successfully.");
 
-  } catch (error) {
+  }catch(e){
 
-    console.error(error);
-
-    alert(
-      "Owner dashboard could not load: " +
-      error.message
-    );
+    console.error(e);
+    alert("Profile save failed: "+e.message);
 
   }
+};
 
-});
 
+$("#saveSettings").onclick=async()=>{
 
-// ===============================
-// LOAD HOTEL PROFILE
-// ===============================
-
-async function loadProfile() {
-
-  const snapshot =
-    await get(
-      ref(db, `hotels/${hotelId}`)
-    );
-
-
-  if (!snapshot.exists()) {
-    return;
-  }
-
-
-  const hotel =
-    snapshot.val();
-
-
-  $("#dashTitle").textContent =
-    hotel.name ||
-    "Dashboard";
-
-
-  $("#pName").value =
-    hotel.name || "";
-
-
-  $("#pCategory").value =
-    hotel.category || "";
-
-
-  $("#pPhone").value =
-    hotel.phone || "";
-
-
-  $("#pAddress").value =
-    hotel.address || "";
-
-
-  $("#pLat").value =
-    hotel.lat ??
-    hotel.latitude ??
-    "";
-
-
-  $("#pLng").value =
-    hotel.lng ??
-    hotel.longitude ??
-    "";
-
-
-  $("#pOpen").value =
-    hotel.openTime ||
-    "11:00";
-
-
-  $("#pClose").value =
-    hotel.closeTime ||
-    "22:00";
-
-
-  $("#pImage").value =
-    hotel.image || "";
-
-
-  $("#pRating").value =
-    hotel.rating ??
-    0;
-
-
-  $("#pDesc").value =
-    hotel.description ||
-    "";
-
-
-  $("#setSlot").value =
-    hotel.slotMinutes ||
-    30;
-
-
-  $("#setDuration").value =
-    hotel.reservationMinutes ||
-    60;
-
-
-  $("#setDays").value =
-    hotel.advanceDays ??
-    30;
-
-
-  $("#setAuto").value =
-    String(
-      hotel.autoConfirm === true
-    );
-
-
-  if (
-    hotel.lat != null &&
-    hotel.lng != null
-  ) {
-
-    $("#locationStatus").textContent =
-      `Saved location: ${Number(
-        hotel.lat
-      ).toFixed(6)}, ${Number(
-        hotel.lng
-      ).toFixed(6)}`;
-
-  }
-
-}
-
-
-// ===============================
-// SAVE HOTEL PROFILE
-// ===============================
-
-$("#saveProfile").onclick =
-  async () => {
-
-    try {
-
-      await update(
-        ref(db, `hotels/${hotelId}`),
-        {
-
-          name:
-            $("#pName")
-              .value
-              .trim(),
-
-          category:
-            $("#pCategory")
-              .value
-              .trim(),
-
-          phone:
-            $("#pPhone")
-              .value
-              .trim(),
-
-          address:
-            $("#pAddress")
-              .value
-              .trim(),
-
-          lat:
-            $("#pLat").value
-              ? Number(
-                  $("#pLat").value
-                )
-              : null,
-
-          lng:
-            $("#pLng").value
-              ? Number(
-                  $("#pLng").value
-                )
-              : null,
-
-          openTime:
-            $("#pOpen").value,
-
-          closeTime:
-            $("#pClose").value,
-
-          image:
-            $("#pImage")
-              .value
-              .trim(),
-
-          rating:
-            Math.max(
-              0,
-              Math.min(
-                5,
-                Number(
-                  $("#pRating")
-                    .value
-                ) || 0
-              )
-            ),
-
-          description:
-            $("#pDesc")
-              .value
-              .trim(),
-
-          updatedAt:
-            Date.now()
-
-        }
-      );
-
-
-      await loadProfile();
-
-
-      alert(
-        "Hotel profile saved successfully."
-      );
-
-    } catch (error) {
-
-      console.error(error);
-
-      alert(
-        "Profile save failed:\n" +
-        error.message
-      );
-
-    }
-
-  };
-
-
-// ===============================
-// AUTOMATIC LOCATION
-// ===============================
-
-function setLocationFields(
-  latitude,
-  longitude
-) {
-
-  $("#pLat").value =
-    Number(latitude)
-      .toFixed(7);
-
-
-  $("#pLng").value =
-    Number(longitude)
-      .toFixed(7);
-
-
-  $("#locationStatus").textContent =
-    `Location ready: ${Number(
-      latitude
-    ).toFixed(6)}, ${Number(
-      longitude
-    ).toFixed(6)}. Now click Save Hotel Profile.`;
-
-}
-
-
-// ===============================
-// GET CURRENT LOCATION
-// ===============================
-
-$("#useLocation").onclick =
-  () => {
-
-    if (!navigator.geolocation) {
-
-      alert(
-        "This browser does not support location."
-      );
-
-      return;
-    }
-
-
-    $("#locationStatus").textContent =
-      "📍 Getting your current location...";
-
-
-    navigator.geolocation.getCurrentPosition(
-
-      (position) => {
-
-        setLocationFields(
-          position.coords.latitude,
-          position.coords.longitude
-        );
-
-      },
-
-      (error) => {
-
-        console.error(
-          "Location error:",
-          error
-        );
-
-
-        $("#locationStatus").textContent =
-          "Location permission was not granted.";
-
-
-        alert(
-          "Location permission allow karein aur dobara try karein."
-        );
-
-      },
-
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0
-      }
-
-    );
-
-  };
-
-
-// ===============================
-// OPEN GOOGLE MAP
-// ===============================
-
-$("#openMapLocation").onclick =
-  () => {
-
-    const lat =
-      $("#pLat").value;
-
-    const lng =
-      $("#pLng").value;
-
-
-    if (lat && lng) {
-
-      window.open(
-        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-          lat + "," + lng
-        )}`,
-        "_blank"
-      );
-
-    } else {
-
-      window.open(
-        "https://www.google.com/maps",
-        "_blank"
-      );
-
-    }
-
-  };
-
-
-// ===============================
-// SETTINGS
-// ===============================
-
-$("#saveSettings").onclick =
-  async () => {
+  try{
 
     await update(
-      ref(db, `hotels/${hotelId}`),
+      ref(db,`hotels/${hotelId}`),
       {
-
-        slotMinutes:
-          Number(
-            $("#setSlot").value
-          ),
-
-        reservationMinutes:
-          Number(
-            $("#setDuration").value
-          ),
-
-        advanceDays:
-          Number(
-            $("#setDays").value
-          ),
-
-        autoConfirm:
-          $("#setAuto").value ===
-          "true"
-
+        slotMinutes:+$("#setSlot").value,
+        reservationMinutes:+$("#setDuration").value,
+        advanceDays:+$("#setDays").value,
+        autoConfirm:$("#setAuto").value==="true"
       }
     );
 
+    alert("Booking settings saved.");
 
-    alert(
-      "Booking settings saved."
-    );
+  }catch(e){
 
-  };
+    alert("Settings save failed: "+e.message);
 
-
-// ===============================
-// ADD MENU
-// ===============================
-
-$("#addMenu").onclick =
-  async () => {
-
-    const name =
-      $("#mName")
-        .value
-        .trim();
+  }
+};
 
 
-    const price =
-      Number(
-        $("#mPrice").value
-      );
+$("#addMenu").onclick=async()=>{
 
+  const name=$("#mName").value.trim();
+  const price=+$("#mPrice").value;
 
-    if (!name || price < 0) {
+  if(!name||price<0)
+    return alert("Enter item name and valid price");
 
-      alert(
-        "Enter item name and valid price."
-      );
+  const id="item_"+Date.now();
 
-      return;
+  await set(
+    ref(db,`menus/${hotelId}/${id}`),
+    {
+      name,
+      category:$("#mCat").value.trim()||"Menu",
+      price,
+      mrp:+$("#mMrp").value||price,
+      gst:+$("#mGst").value||0,
+      prepMinutes:+$("#mPrep").value||0,
+      type:$("#mType").value,
+      available:$("#mAvailable").value==="true",
+      image:$("#mImage").value.trim(),
+      description:$("#mDesc").value.trim(),
+      createdAt:Date.now()
     }
+  );
+
+  [
+    "#mName",
+    "#mCat",
+    "#mPrice",
+    "#mMrp",
+    "#mImage",
+    "#mDesc"
+  ].forEach(x=>$(x).value="");
+};
 
 
-    const itemId =
-      "item_" +
-      Date.now();
+$("#addTable").onclick=async()=>{
 
+  const number=$("#tNo").value.trim();
+  const capacity=+$("#tCap").value;
 
-    await set(
-      ref(
-        db,
-        `menus/${hotelId}/${itemId}`
-      ),
-      {
+  if(!number||capacity<1)
+    return alert("Enter table number and capacity");
 
-        name,
+  const id="table_"+Date.now();
 
-        category:
-          $("#mCat")
-            .value
-            .trim() ||
-          "Menu",
-
-        price,
-
-        mrp:
-          Number(
-            $("#mMrp").value
-          ) || price,
-
-        gst:
-          Number(
-            $("#mGst").value
-          ) || 0,
-
-        prepMinutes:
-          Number(
-            $("#mPrep").value
-          ) || 0,
-
-        type:
-          $("#mType").value,
-
-        available:
-          $("#mAvailable")
-            .value ===
-          "true",
-
-        image:
-          $("#mImage")
-            .value
-            .trim(),
-
-        description:
-          $("#mDesc")
-            .value
-            .trim(),
-
-        createdAt:
-          Date.now()
-
-      }
-    );
-
-
-    [
-      "#mName",
-      "#mCat",
-      "#mPrice",
-      "#mMrp",
-      "#mImage",
-      "#mDesc"
-    ].forEach(
-      (selector) => {
-        $(selector).value = "";
-      }
-    );
-
-  };
-
-
-// ===============================
-// ADD TABLE
-// ===============================
-
-$("#addTable").onclick =
-  async () => {
-
-    const number =
-      $("#tNo")
-        .value
-        .trim();
-
-
-    const capacity =
-      Number(
-        $("#tCap").value
-      );
-
-
-    if (!number || capacity < 1) {
-
-      alert(
-        "Enter table number and capacity."
-      );
-
-      return;
+  await set(
+    ref(db,`tables/${hotelId}/${id}`),
+    {
+      number,
+      capacity,
+      area:$("#tArea").value.trim()||"Restaurant",
+      status:$("#tStatus").value
     }
+  );
+
+  $("#tNo").value="";
+};
 
 
-    const tableId =
-      "table_" +
-      Date.now();
+$("#addStaff").onclick=async()=>{
 
+  const name=$("#sName").value.trim();
+  const phone=$("#sPhone").value.trim();
+  const role=$("#sRole").value;
 
-    await set(
-      ref(
-        db,
-        `tables/${hotelId}/${tableId}`
-      ),
-      {
+  if(!name)
+    return alert("Enter staff name");
 
-        number,
-
-        capacity,
-
-        area:
-          $("#tArea")
-            .value
-            .trim() ||
-          "Restaurant",
-
-        status:
-          $("#tStatus").value,
-
-        createdAt:
-          Date.now()
-
-      }
-    );
-
-
-    $("#tNo").value = "";
-
-  };
-
-
-// ===============================
-// ADD STAFF
-// ===============================
-
-$("#addStaff").onclick =
-  async () => {
-
-    const name =
-      $("#sName")
-        .value
-        .trim();
-
-
-    const phone =
-      $("#sPhone")
-        .value
-        .trim();
-
-
-    const role =
-      $("#sRole").value;
-
-
-    if (!name) {
-
-      alert(
-        "Enter staff name."
-      );
-
-      return;
+  await set(
+    ref(db,`staff/${hotelId}/staff_${Date.now()}`),
+    {
+      name,
+      phone,
+      role,
+      active:true,
+      createdAt:Date.now()
     }
+  );
+
+  $("#sName").value="";
+  $("#sPhone").value="";
+};
 
 
-    await set(
-      ref(
-        db,
-        `staff/${hotelId}/staff_${Date.now()}`
-      ),
-      {
+/* ================================
+   REALTIME DASHBOARD LISTENERS
+================================ */
 
-        name,
+function listen(){
 
-        phone,
+  unsubs.forEach(f=>{
+    if(f)f();
+  });
 
-        role,
+  unsubs=[];
 
-        active: true,
 
-        createdAt:
-          Date.now()
+  const watch=(path,ok)=>{
 
+    const u=onValue(
+      ref(db,path),
+
+      s=>{
+        ok(
+          s.exists()
+          ?s.val()
+          :{}
+        );
+      },
+
+      e=>{
+        console.error(
+          "Firebase error:",
+          path,
+          e
+        );
       }
     );
 
-
-    $("#sName").value = "";
-    $("#sPhone").value = "";
-
+    unsubs.push(u);
   };
 
 
-// ===============================
-// REALTIME LISTENERS
-// ===============================
+  watch(
+    `menus/${hotelId}`,
+    data=>renderMenu(data)
+  );
 
-function listen() {
 
-  unsubs.forEach(
-    (unsubscribe) => {
+  watch(
+    `tables/${hotelId}`,
+    data=>renderTables(data)
+  );
 
-      if (unsubscribe) {
-        unsubscribe();
-      }
+
+  watch(
+    `bookings/${hotelId}`,
+    data=>{
+
+      renderBookings(data);
+
+      renderTodayBookings(data);
+
+      renderStats(
+        data,
+        lastOrders
+      );
 
     }
   );
 
 
-  unsubs = [];
+  watch(
+    `orders/${hotelId}`,
+    data=>{
 
+      renderOrders(data);
 
-  unsubs.push(
+      renderLiveOrders(data);
 
-    onValue(
-      ref(db, `menus/${hotelId}`),
-      (snapshot) => {
+      lastOrders=data;
 
-        renderMenu(
-          snapshot.exists()
-            ? snapshot.val()
-            : {}
-        );
+      renderStats(
+        lastBookings,
+        data
+      );
 
-      }
-    )
-
+    }
   );
 
 
-  unsubs.push(
-
-    onValue(
-      ref(db, `tables/${hotelId}`),
-      (snapshot) => {
-
-        renderTables(
-          snapshot.exists()
-            ? snapshot.val()
-            : {}
-        );
-
-      }
-    )
-
+  watch(
+    `staff/${hotelId}`,
+    data=>renderStaff(data)
   );
 
 
-  unsubs.push(
+  /* Remove permanent Loading text */
 
-    onValue(
-      ref(db, `bookings/${hotelId}`),
-      (snapshot) => {
-
-        renderBookings(
-          snapshot.exists()
-            ? snapshot.val()
-            : {}
-        );
-
-      }
-    )
-
-  );
-
-
-  unsubs.push(
-
-    onValue(
-      ref(db, `orders/${hotelId}`),
-      (snapshot) => {
-
-        renderOrders(
-          snapshot.exists()
-            ? snapshot.val()
-            : {}
-        );
-
-      }
-    )
-
-  );
-
-
-  unsubs.push(
-
-    onValue(
-      ref(db, `staff/${hotelId}`),
-      (snapshot) => {
-
-        renderStaff(
-          snapshot.exists()
-            ? snapshot.val()
-            : {}
-        );
-
-      }
-    )
-
-  );
-
+  renderTodayBookings({});
+  renderLiveOrders({});
+  renderStats({}, {});
 }
 
 
-// ===============================
-// MENU RENDER
-// ===============================
-
-function renderMenu(data) {
-
-  const entries =
-    Object.entries(data);
+let lastBookings={};
+let lastOrders={};
 
 
-  $("#menuList").innerHTML =
+/* ================================
+   TODAY BOOKINGS
+================================ */
+
+function renderTodayBookings(data){
+
+  lastBookings=data||{};
+
+  const el=$("#todayBookings");
+
+  if(!el)return;
+
+  const d=today();
+
+  const arr=Object.values(data||{})
+    .filter(x=>
+      !x.date||
+      x.date===d
+    )
+    .sort(
+      (a,b)=>
+        (a.time||"")
+        .localeCompare(
+          b.time||""
+        )
+    );
+
+
+  el.innerHTML=
+
+    arr.length
+
+    ?
+
+    arr
+      .slice(0,8)
+      .map(x=>`
+
+        <article class="booking">
+
+          <div class="row">
+
+            <b>
+              ${esc(x.time||"Time not set")}
+              • Table
+              ${esc(x.tableNumber||"-")}
+            </b>
+
+            <span class="pill">
+              ${esc(x.status||"requested")}
+            </span>
+
+          </div>
+
+          <p>
+            ${esc(x.name||"Guest")}
+            •
+            ${esc(x.phone||"")}
+            •
+            ${x.guests||0}
+            guests
+          </p>
+
+        </article>
+
+      `)
+      .join("")
+
+    :
+
+    `
+      <div class="empty">
+        No bookings today.
+      </div>
+    `;
+}
+
+
+/* ================================
+   LIVE ORDERS
+================================ */
+
+function renderLiveOrders(data){
+
+  lastOrders=data||{};
+
+  const el=$("#liveOrders");
+
+  if(!el)return;
+
+  const active=[
+    "received",
+    "preparing",
+    "ready",
+    "out_for_delivery"
+  ];
+
+
+  const arr=Object.values(data||{})
+    .filter(x=>
+      active.includes(
+        x.status
+      )
+    )
+    .sort(
+      (a,b)=>
+        (b.createdAt||0)-
+        (a.createdAt||0)
+    );
+
+
+  el.innerHTML=
+
+    arr.length
+
+    ?
+
+    arr
+      .slice(0,8)
+      .map(x=>`
+
+        <article class="booking">
+
+          <div class="row">
+
+            <b>
+              ${esc(
+                x.orderId||
+                "Order"
+              )}
+            </b>
+
+            <span class="pill">
+              ${esc(
+                x.status||
+                "received"
+              )}
+            </span>
+
+          </div>
+
+          <p>
+
+            ${esc(
+              x.customerName||
+              "Customer"
+            )}
+
+            •
+
+            ${esc(
+              x.orderType||
+              "Dine-in"
+            )}
+
+            •
+
+            ${money(
+              x.total||0
+            )}
+
+          </p>
+
+        </article>
+
+      `)
+      .join("")
+
+    :
+
+    `
+      <div class="empty">
+        No live orders right now.
+      </div>
+    `;
+}
+
+
+/* ================================
+   DASHBOARD STATS
+================================ */
+
+function renderStats(
+  bookings,
+  orders
+){
+
+  const el=$("#stats");
+
+  if(!el)return;
+
+  const b=Object.values(
+    bookings||{}
+  );
+
+  const o=Object.values(
+    orders||{}
+  );
+
+  const d=today();
+
+
+  const todayB=
+    b.filter(
+      x=>x.date===d
+    ).length;
+
+
+  const activeO=
+    o.filter(
+      x=>
+        [
+          "received",
+          "preparing",
+          "ready",
+          "out_for_delivery"
+        ].includes(
+          x.status
+        )
+    ).length;
+
+
+  const completedO=
+    o.filter(
+      x=>
+        x.status===
+        "completed"
+    ).length;
+
+
+  const revenue=
+    o
+      .filter(
+        x=>
+          x.status===
+          "completed"
+      )
+      .reduce(
+        (sum,x)=>
+          sum+
+          (Number(x.total)||0),
+        0
+      );
+
+
+  el.innerHTML=`
+
+    <div class="stat">
+
+      <small>
+        Today's bookings
+      </small>
+
+      <strong>
+        ${todayB}
+      </strong>
+
+    </div>
+
+
+    <div class="stat">
+
+      <small>
+        Live orders
+      </small>
+
+      <strong>
+        ${activeO}
+      </strong>
+
+    </div>
+
+
+    <div class="stat">
+
+      <small>
+        Completed orders
+      </small>
+
+      <strong>
+        ${completedO}
+      </strong>
+
+    </div>
+
+
+    <div class="stat">
+
+      <small>
+        Completed sales
+      </small>
+
+      <strong>
+        ${money(revenue)}
+      </strong>
+
+    </div>
+
+  `;
+}
+
+
+/* ================================
+   MENU
+================================ */
+
+function renderMenu(data){
+
+  const entries=
+    Object.entries(
+      data||{}
+    );
+
+
+  $("#menuList").innerHTML=
+
     entries.length
 
-      ? entries
-          .map(
-            ([itemId, item]) => `
+    ?
 
-              <article class="item-card compact">
+    entries
+      .map(
+        ([id,x])=>`
 
-                <div>
+        <article class="item-card compact">
 
-                  <span class="pill">
-                    ${esc(
-                      item.category
-                    )}
-                  </span>
+          <div>
 
-                  <h3>
-                    ${esc(
-                      item.name
-                    )}
-                  </h3>
+            <span class="pill">
+              ${esc(
+                x.category||
+                "Menu"
+              )}
+            </span>
 
-                  <p>
-                    ${esc(
-                      item.description ||
-                      ""
-                    )}
-                  </p>
+            <h3>
+              ${esc(
+                x.name||
+                "Unnamed item"
+              )}
+            </h3>
 
-                  <b>
-                    ${money(
-                      item.price
-                    )}
-                  </b>
+            <p>
+              ${esc(
+                x.description||
+                ""
+              )}
+            </p>
 
-                  <small>
-                    ${
-                      item.available
-                        ? "Available"
-                        : "Out of stock"
-                    }
-                  </small>
+            <b>
+              ${money(
+                x.price||0
+              )}
+            </b>
 
-                </div>
+            <small>
+              ${
+                x.available
+                ?"Available"
+                :"Out of stock"
+              }
+            </small>
 
-
-                <div class="actions">
-
-                  <button
-                    data-edit="${itemId}"
-                  >
-                    Toggle
-                  </button>
-
-                  <button
-                    class="danger"
-                    data-del="${itemId}"
-                  >
-                    Delete
-                  </button>
-
-                </div>
-
-              </article>
-
-            `
-          )
-          .join("")
-
-      : `
-          <div class="empty">
-            No menu items yet.
           </div>
-        `;
+
+
+          <div class="actions">
+
+            <button
+              data-edit="${id}"
+            >
+              Toggle
+            </button>
+
+            <button
+              class="danger"
+              data-del="${id}"
+            >
+              Delete
+            </button>
+
+          </div>
+
+        </article>
+
+      `
+      )
+      .join("")
+
+    :
+
+    `
+      <div class="empty">
+        No items.
+        Add your first menu item above.
+      </div>
+    `;
 
 
   $("#menuList")
     .querySelectorAll(
       "[data-del]"
     )
-    .forEach((button) => {
+    .forEach(b=>{
 
-      button.onclick = () =>
+      b.onclick=()=>{
+
         remove(
           ref(
             db,
-            `menus/${hotelId}/${button.dataset.del}`
+            `menus/${hotelId}/${b.dataset.del}`
           )
         );
+
+      };
 
     });
 
@@ -1029,134 +822,138 @@ function renderMenu(data) {
     .querySelectorAll(
       "[data-edit]"
     )
-    .forEach((button) => {
+    .forEach(b=>{
 
-      button.onclick =
-        async () => {
+      b.onclick=async()=>{
 
-          const snapshot =
-            await get(
-              ref(
-                db,
-                `menus/${hotelId}/${button.dataset.edit}`
-              )
-            );
-
-
-          const item =
-            snapshot.val();
-
-
-          await update(
+        const s=
+          await get(
             ref(
               db,
-              `menus/${hotelId}/${button.dataset.edit}`
-            ),
-            {
-              available:
-                !(
-                  item.available !== false
-                )
-            }
+              `menus/${hotelId}/${b.dataset.edit}`
+            )
           );
 
-        };
+        await update(
+          ref(
+            db,
+            `menus/${hotelId}/${b.dataset.edit}`
+          ),
+          {
+            available:
+              !(
+                s.val().available!==false
+              )
+          }
+        );
+
+      };
 
     });
 
 }
 
 
-// ===============================
-// TABLE RENDER
-// ===============================
+/* ================================
+   TABLES
+================================ */
 
-function renderTables(data) {
+function renderTables(data){
 
-  const entries =
-    Object.entries(data);
+  const entries=
+    Object.entries(
+      data||{}
+    );
 
 
-  $("#tableList").innerHTML =
+  $("#tableList").innerHTML=
+
     entries.length
 
-      ? entries
-          .map(
-            ([tableId, table]) => `
+    ?
 
-              <article class="item-card compact">
+    entries
+      .map(
+        ([id,x])=>`
 
-                <div>
+        <article class="item-card compact">
 
-                  <h3>
-                    🪑
-                    ${esc(
-                      table.number
-                    )}
-                  </h3>
+          <div>
 
-                  <p>
-                    ${table.capacity}
-                    seats
-                    •
-                    ${esc(
-                      table.area ||
-                      ""
-                    )}
-                  </p>
+            <h3>
+              🪑 ${esc(
+                x.number||
+                "Table"
+              )}
+            </h3>
 
-                  <span class="pill">
-                    ${esc(
-                      table.status
-                    )}
-                  </span>
+            <p>
+              ${x.capacity||0}
+              seats •
+              ${esc(
+                x.area||
+                ""
+              )}
+            </p>
 
-                </div>
+            <span class="pill">
+              ${esc(
+                x.status||
+                "Available"
+              )}
+            </span>
 
-
-                <div class="actions">
-
-                  <button
-                    data-toggle="${tableId}"
-                  >
-                    Toggle
-                  </button>
-
-                  <button
-                    class="danger"
-                    data-del="${tableId}"
-                  >
-                    Delete
-                  </button>
-
-                </div>
-
-              </article>
-
-            `
-          )
-          .join("")
-
-      : `
-          <div class="empty">
-            No tables added.
           </div>
-        `;
+
+
+          <div class="actions">
+
+            <button
+              data-toggle="${id}"
+            >
+              Toggle
+            </button>
+
+            <button
+              class="danger"
+              data-del="${id}"
+            >
+              Delete
+            </button>
+
+          </div>
+
+        </article>
+
+      `
+      )
+      .join("")
+
+    :
+
+    `
+      <div class="empty">
+        No tables added.
+      </div>
+    `;
 
 
   $("#tableList")
     .querySelectorAll(
       "[data-del]"
     )
-    .forEach((button) => {
+    .forEach(b=>{
 
-      button.onclick = () =>
+      b.onclick=()=>{
+
         remove(
           ref(
             db,
-            `tables/${hotelId}/${button.dataset.del}`
+            `tables/${hotelId}/${b.dataset.del}`
           )
         );
+
+      };
 
     });
 
@@ -1165,234 +962,237 @@ function renderTables(data) {
     .querySelectorAll(
       "[data-toggle]"
     )
-    .forEach((button) => {
+    .forEach(b=>{
 
-      button.onclick =
-        async () => {
+      b.onclick=async()=>{
 
-          const snapshot =
-            await get(
-              ref(
-                db,
-                `tables/${hotelId}/${button.dataset.toggle}`
-              )
-            );
-
-
-          const table =
-            snapshot.val();
-
-
-          await update(
+        const s=
+          await get(
             ref(
               db,
-              `tables/${hotelId}/${button.dataset.toggle}`
-            ),
-            {
-              status:
-                table.status ===
-                "Available"
-
-                  ? "Disabled"
-
-                  : "Available"
-            }
+              `tables/${hotelId}/${b.dataset.toggle}`
+            )
           );
 
-        };
+        await update(
+          ref(
+            db,
+            `tables/${hotelId}/${b.dataset.toggle}`
+          ),
+          {
+            status:
+              s.val().status===
+              "Available"
+              ?"Disabled"
+              :"Available"
+          }
+        );
+
+      };
 
     });
 
 }
 
 
-// ===============================
-// BOOKINGS
-// ===============================
+/* ================================
+   BOOKINGS
+================================ */
 
-function renderBookings(data) {
+function renderBookings(data){
 
-  const date =
-    $("#bDate").value ||
+  const d=
+    $("#bDate").value||
     today();
 
-
-  const status =
+  const st=
     $("#bStatus").value;
 
 
-  const bookings =
-    Object.values(data)
-      .filter(
-        (booking) =>
-          (!date ||
-            booking.date === date) &&
-          (!status ||
-            booking.status === status)
-      )
-      .sort(
-        (a, b) =>
-          (a.time || "")
-            .localeCompare(
-              b.time || ""
-            )
-      );
+  const arr=
+    Object.values(
+      data||{}
+    )
+    .filter(
+      x=>
+        (!d||
+        x.date===d)
+        &&
+        (!st||
+        x.status===st)
+    )
+    .sort(
+      (a,b)=>
+        (a.time||"")
+        .localeCompare(
+          b.time||""
+        )
+    );
 
 
-  $("#bookingList").innerHTML =
-    bookings.length
+  $("#bookingList").innerHTML=
 
-      ? bookings
-          .map(
-            (booking) => `
+    arr.length
 
-              <article class="booking">
+    ?
 
-                <div class="row">
+    arr
+      .map(
+        x=>`
 
-                  <b>
-                    ${esc(
-                      booking.time
-                    )}
+        <article class="booking">
 
-                    • Table
-                    ${esc(
-                      booking.tableNumber
-                    )}
-                  </b>
+          <div class="row">
 
-                  <span class="pill">
-                    ${esc(
-                      booking.status
-                    )}
-                  </span>
+            <b>
+              ${esc(
+                x.time||
+                ""
+              )}
+              • Table
+              ${esc(
+                x.tableNumber||
+                ""
+              )}
+            </b>
 
-                </div>
+            <span class="pill">
+              ${esc(
+                x.status||
+                ""
+              )}
+            </span>
 
-
-                <p>
-                  ${esc(
-                    booking.name
-                  )}
-
-                  •
-
-                  ${esc(
-                    booking.phone
-                  )}
-
-                  •
-
-                  ${booking.guests}
-                  guests
-                </p>
-
-
-                <select
-                  data-book="${esc(
-                    booking.bookingId
-                  )}"
-                >
-
-                  <option>
-                    requested
-                  </option>
-
-                  <option>
-                    confirmed
-                  </option>
-
-                  <option>
-                    arrived
-                  </option>
-
-                  <option>
-                    seated
-                  </option>
-
-                  <option>
-                    completed
-                  </option>
-
-                  <option>
-                    cancelled
-                  </option>
-
-                  <option>
-                    no_show
-                  </option>
-
-                </select>
-
-              </article>
-
-            `
-          )
-          .join("")
-
-      : `
-          <div class="empty">
-            No bookings for this filter.
           </div>
-        `;
+
+
+          <p>
+            ${esc(
+              x.name||
+              ""
+            )}
+
+            •
+
+            ${esc(
+              x.phone||
+              ""
+            )}
+
+            •
+
+            ${x.guests||0}
+            guests
+          </p>
+
+
+          <p>
+            ${esc(
+              x.special||
+              ""
+            )}
+          </p>
+
+
+          <select
+            data-book="${esc(
+              x.bookingId||
+              ""
+            )}"
+          >
+
+            <option>
+              requested
+            </option>
+
+            <option>
+              confirmed
+            </option>
+
+            <option>
+              arrived
+            </option>
+
+            <option>
+              seated
+            </option>
+
+            <option>
+              completed
+            </option>
+
+            <option>
+              cancelled
+            </option>
+
+            <option>
+              no_show
+            </option>
+
+          </select>
+
+        </article>
+
+      `
+      )
+      .join("")
+
+    :
+
+    `
+      <div class="empty">
+        No bookings for this filter.
+      </div>
+    `;
 
 
   $("#bookingList")
-    .querySelectorAll("select")
-    .forEach((select) => {
+    .querySelectorAll(
+      "select"
+    )
+    .forEach(s=>{
 
-      const booking =
-        data[
-          select.dataset.book
-        ];
+      const item=
+        data[s.dataset.book];
 
-
-      if (!booking) return;
-
-
-      select.value =
-        booking.status;
+      if(item)
+        s.value=
+          item.status||
+          "requested";
 
 
-      select.onchange =
-        () => {
+      s.onchange=()=>{
 
-          update(
-            ref(
-              db,
-              `bookings/${hotelId}/${select.dataset.book}`
-            ),
-            {
-              status:
-                select.value,
+        update(
+          ref(
+            db,
+            `bookings/${hotelId}/${s.dataset.book}`
+          ),
+          {
+            status:s.value,
+            updatedAt:Date.now()
+          }
+        );
 
-              updatedAt:
-                Date.now()
-            }
-          );
-
-        };
+      };
 
     });
 
 }
 
 
-$("#bDate").value =
-  today();
+$("#bDate").value=today();
+
+$("#bDate").onchange=
+  ()=>refreshBookings();
+
+$("#bStatus").onchange=
+  ()=>refreshBookings();
 
 
-$("#bDate").onchange =
-  () => refreshBookings();
+async function refreshBookings(){
 
-
-$("#bStatus").onchange =
-  () => refreshBookings();
-
-
-async function refreshBookings() {
-
-  const snapshot =
+  const s=
     await get(
       ref(
         db,
@@ -1400,261 +1200,278 @@ async function refreshBookings() {
       )
     );
 
-
   renderBookings(
-    snapshot.exists()
-      ? snapshot.val()
-      : {}
+    s.exists()
+    ?s.val()
+    :{}
   );
 
 }
 
 
-// ===============================
-// ORDERS
-// ===============================
+/* ================================
+   ORDERS
+================================ */
 
-function renderOrders(data) {
+function renderOrders(data){
 
-  const orders =
-    Object.values(data)
-      .sort(
-        (a, b) =>
-          (b.createdAt || 0) -
-          (a.createdAt || 0)
-      );
-
-
-  $("#orderList").innerHTML =
-    orders.length
-
-      ? orders
-          .map(
-            (order) => `
-
-              <article class="booking">
-
-                <div class="row">
-
-                  <b>
-                    ${esc(
-                      order.orderId
-                    )}
-                  </b>
-
-                  <span class="pill">
-                    ${esc(
-                      order.status
-                    )}
-                  </span>
-
-                </div>
+  const arr=
+    Object.values(
+      data||{}
+    )
+    .sort(
+      (a,b)=>
+        (b.createdAt||0)-
+        (a.createdAt||0)
+    );
 
 
-                <p>
-                  ${esc(
-                    order.customerName
-                  )}
+  $("#orderList").innerHTML=
 
-                  •
+    arr.length
 
-                  ${esc(
-                    order.phone
-                  )}
+    ?
 
-                  •
+    arr
+      .map(
+        x=>`
 
-                  ${money(
-                    order.total
-                  )}
+        <article class="booking">
 
-                  •
+          <div class="row">
 
-                  ${esc(
-                    order.orderType
-                  )}
-                </p>
+            <b>
+              ${esc(
+                x.orderId||
+                "Order"
+              )}
+            </b>
 
+            <span class="pill">
+              ${esc(
+                x.status||
+                ""
+              )}
+            </span>
 
-                <p>
-                  ${
-                    (order.items || [])
-                      .map(
-                        (item) =>
-                          `${esc(
-                            item.name
-                          )} × ${
-                            item.qty
-                          }`
-                      )
-                      .join(" • ")
-                  }
-                </p>
-
-
-                <select
-                  data-order="${esc(
-                    order.orderId
-                  )}"
-                >
-
-                  <option>
-                    received
-                  </option>
-
-                  <option>
-                    preparing
-                  </option>
-
-                  <option>
-                    ready
-                  </option>
-
-                  <option>
-                    out_for_delivery
-                  </option>
-
-                  <option>
-                    completed
-                  </option>
-
-                  <option>
-                    cancelled
-                  </option>
-
-                </select>
-
-              </article>
-
-            `
-          )
-          .join("")
-
-      : `
-          <div class="empty">
-            No orders.
           </div>
-        `;
+
+
+          <p>
+
+            ${esc(
+              x.customerName||
+              "Customer"
+            )}
+
+            •
+
+            ${esc(
+              x.phone||
+              ""
+            )}
+
+            •
+
+            ${money(
+              x.total||0
+            )}
+
+            •
+
+            ${esc(
+              x.orderType||
+              ""
+            )}
+
+          </p>
+
+
+          <p>
+
+            ${
+              (x.items||[])
+              .map(
+                i=>
+                  `${esc(i.name)} × ${i.qty}`
+              )
+              .join(" • ")
+            }
+
+          </p>
+
+
+          <select
+            data-order="${esc(
+              x.orderId||
+              ""
+            )}"
+          >
+
+            <option>
+              received
+            </option>
+
+            <option>
+              preparing
+            </option>
+
+            <option>
+              ready
+            </option>
+
+            <option>
+              out_for_delivery
+            </option>
+
+            <option>
+              completed
+            </option>
+
+            <option>
+              cancelled
+            </option>
+
+          </select>
+
+        </article>
+
+      `
+      )
+      .join("")
+
+    :
+
+    `
+      <div class="empty">
+        No orders.
+      </div>
+    `;
 
 
   $("#orderList")
-    .querySelectorAll("select")
-    .forEach((select) => {
+    .querySelectorAll(
+      "select"
+    )
+    .forEach(s=>{
 
-      const order =
-        data[
-          select.dataset.order
-        ];
+      const item=
+        data[s.dataset.order];
 
-
-      if (!order) return;
-
-
-      select.value =
-        order.status;
+      if(item)
+        s.value=
+          item.status||
+          "received";
 
 
-      select.onchange =
-        () => {
+      s.onchange=()=>{
 
-          update(
-            ref(
-              db,
-              `orders/${hotelId}/${select.dataset.order}`
-            ),
-            {
-              status:
-                select.value,
+        update(
+          ref(
+            db,
+            `orders/${hotelId}/${s.dataset.order}`
+          ),
+          {
+            status:s.value,
+            updatedAt:Date.now()
+          }
+        );
 
-              updatedAt:
-                Date.now()
-            }
-          );
-
-        };
+      };
 
     });
 
 }
 
 
-// ===============================
-// STAFF
-// ===============================
+/* ================================
+   STAFF
+================================ */
 
-function renderStaff(data) {
+function renderStaff(data){
 
-  const entries =
-    Object.entries(data);
+  const entries=
+    Object.entries(
+      data||{}
+    );
 
 
-  $("#staffList").innerHTML =
+  $("#staffList").innerHTML=
+
     entries.length
 
-      ? entries
-          .map(
-            ([staffId, staff]) => `
+    ?
 
-              <article class="booking">
+    entries
+      .map(
+        ([id,x])=>`
 
-                <div class="row">
+        <article class="booking">
 
-                  <b>
-                    ${esc(
-                      staff.name
-                    )}
-                  </b>
+          <div class="row">
 
-                  <span class="pill">
-                    ${esc(
-                      staff.role
-                    )}
-                  </span>
+            <b>
+              ${esc(
+                x.name||
+                "Staff"
+              )}
+            </b>
 
-                </div>
+            <span class="pill">
+              ${esc(
+                x.role||
+                ""
+              )}
+            </span>
 
-
-                <p>
-                  ${esc(
-                    staff.phone ||
-                    ""
-                  )}
-                </p>
-
-
-                <button
-                  class="danger"
-                  data-del-staff="${staffId}"
-                >
-                  Remove
-                </button>
-
-              </article>
-
-            `
-          )
-          .join("")
-
-      : `
-          <div class="empty">
-            No staff records.
           </div>
-        `;
+
+          <p>
+            ${esc(
+              x.phone||
+              ""
+            )}
+          </p>
+
+
+          <button
+            class="danger"
+            data-del-staff="${id}"
+          >
+            Remove
+          </button>
+
+        </article>
+
+      `
+      )
+      .join("")
+
+    :
+
+    `
+      <div class="empty">
+        No staff records.
+      </div>
+    `;
 
 
   $("#staffList")
     .querySelectorAll(
       "[data-del-staff]"
     )
-    .forEach((button) => {
+    .forEach(b=>{
 
-      button.onclick = () =>
+      b.onclick=()=>{
+
         remove(
           ref(
             db,
-            `staff/${hotelId}/${button.dataset.delStaff}`
+            `staff/${hotelId}/${b.dataset.delStaff}`
           )
         );
+
+      };
 
     });
 
